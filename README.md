@@ -17,6 +17,18 @@
 
 ---
 
+## Abstract
+
+Pretrained flow-matching VLAs still fail on a large share of closed-loop manipulation rollouts (e.g., `57.6%` failure across 5 MetaWorld tasks on frozen `π0.5 2.3B`). To intervene before an episode times out, the first question is how to catch failures early. A common intuition is to sample multiple action trajectories and watch for high action variance, yet drawing 32 parallel Flow-ODE trajectories on failure frames shows why that misses a major failure mode: alongside stalls where trajectories fan out (`dir_cos=+0.41`), VLAs frequently perform **confident empty carries** where the grasp already missed (`p_fail=0.78`) while all 32 trajectories still head straight toward the goal (`dir_cos=+0.93`).
+
+Instead of relying on action variance, we attach a lightweight two-layer MLP (`FailureLogitHead`, `0.27M` params) directly to mean-pooled frozen PaliGemma prefix features (`2048D`, zero simulator state) on `π0.5 (2.3B)`, calibrated in raw-logit space (`τ_logit=0.5325`). Across 5 MetaWorld tasks (`N=125`, `H=10`), it reaches calibration `AUROC = 0.9502` and `91.7% (66/72)` online recall (`24.5%` FPR).
+
+Catching failures is only half the story: **once the monitor fires, can a recovery controller actually save the episode without fine-tuning the VLA backbone?** To measure true causal rescue without pairing artifacts, we roll all `79/79` triggered episodes back to the exact MuJoCo state at trigger time (verified zero pixel difference against unperturbed rollouts) and switch to task-specific initial-noise steering (`DSRL`, reading `46D` simulator state). Pooled success improves from `42.4%` to `52.0%` (`+9.6pp`, `14` rescued / `2` hurt, `p=0.0042`), but almost the entire gain comes from `push-back-v3` (`28% → 68%`, `10/18` true failures rescued), whereas the other 4 tasks combined rescue only `4/48 (8.3%)`. Two pure test-time baselines (`Early-2` `State:` token masking and retreat + `Best-of-8` resampling) rescue `0/30` and `0/10` respectively.
+
+**Takeaway**: Reading frozen VLM features yields a cheap, reliable failure monitor across tasks, whereas recovering from a detected failure on a frozen VLA is much harder—initial-noise steering mainly helps shallow stalls and does not generalize cleanly across tasks.
+
+---
+
 ## 1. Why Action Variance Alone Misses Failures
 
 A natural idea for flow-matching VLA failure detection is to sample multiple action trajectories and flag high variance. Drawing 32 parallel Flow-ODE trajectories on closed-loop failure frames (`SmolVLA`, LIBERO-Long) shows why that misses a major class of failures:
