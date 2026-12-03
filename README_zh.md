@@ -19,7 +19,7 @@
 
 ## 摘要
 
-预训练好的流匹配 VLA 直接跑操作任务时，仍有相当一部分回合会失败（例如冻结的 `π0.5 2.3B` 在 5 个 MetaWorld 任务上有 `57.6%` 的失败率）。如果想在彻底超时之前把机械臂拉回来，第一步是尽早发现“这局要坏了”。一个很自然的想法是多采几条动作轨迹看方差大不大，但我们在失败帧上并行采 32 条 Flow-ODE 轨迹后发现，除了原地卡死时轨迹会散开（`dir_cos=+0.41`），模型还经常出现**空手直奔终点**的失败——明明没抓到东西，32 条轨迹却笔直一致地往前走（`dir_cos=+0.93`），动作方差根本拦不住。
+预训练好的流匹配 VLA 直接跑操作任务时，仍有相当一部分回合会失败（例如冻结的 `π0.5 2.3B` 在 5 个 MetaWorld 任务上有 `57.6%` 的失败率）。如果想在彻底超时之前把机械臂拉回来，第一步是尽早发现“这局要坏了”。一个很自然的想法是多采几条动作轨迹看方差大不大，但我们在流匹配 VLA 的失败帧上（`SmolVLA` / `LIBERO-Long`）并行采 32 条 Flow-ODE 轨迹后发现，除了重度卡死时轨迹会明显散开（`dir_cos=+0.41 / +0.44`），模型还经常出现**空手直奔终点**的失败——明明没抓到东西，32 条轨迹却笔直一致地往前走（`dir_cos=+0.93`），动作方差根本拦不住。
 
 因此，我们绕开动作方差，直接在冻结 `π0.5 (2.3B)` 的 PaliGemma 前缀特征（均值池化 `2048D`，不吃仿真器状态）上接了一个只有 `0.27M` 参数的两层 MLP（`FailureLogitHead`），并在未经过 sigmoid 的原始 logit 空间定阈值（`τ_logit=0.5325`）。在 5 个 MetaWorld 任务（`N=125`, `H=10`）上，这套监测头达到了校准 `AUROC = 0.9502`、`91.7% (66/72)` 的在线召回率（误报 `24.5%`）。
 
@@ -35,7 +35,7 @@
 
 <p align="center">
   <img src="assets/fig_denoising_regimes.png" width="98%" alt="32条去噪轨迹对比：正常抓握、空手继续走、原地卡死"/><br/>
-  <sub><b>32 条并行去噪轨迹对比：</b>（列 1）正常抓握时轨迹高度一致（<code>dir_cos=+0.99</code>）；（列 2）<b>空手继续走</b>：明明没抓住东西（失败概率已到 <code>0.78</code>），动作模型却一点都不犹豫，32 条轨迹笔直奔向终点（<code>dir_cos=+0.93</code>，笔直度 <code>0.97</code>）；（列 3–5）<b>原地卡死</b>：32 条轨迹往各个方向散开（<code>dir_cos=+0.41</code>）。</sub>
+  <sub><b>32 条并行去噪轨迹对比（<code>SmolVLA</code> / <code>LIBERO-Long</code>）：</b>（列 1）正常抓握时轨迹高度一致（<code>dir_cos=+0.99</code>）；（列 2）<b>空手继续走</b>：明明没抓住东西（失败概率已到 <code>0.78</code>），动作模型却一点都不犹豫，32 条轨迹笔直奔向终点（<code>dir_cos=+0.93</code>，笔直度 <code>0.97</code>）；（列 3）<b>卡死过渡态</b>（<code>step=450, dir_cos=+0.77</code>）；（列 4–5）<b>重度卡死</b>（<code>step=420 / 310</code>）：32 条轨迹往各个方向散开（<code>dir_cos=+0.41 / +0.44</code>）。</sub>
 </p>
 
 因为**动作方差根本拦不住“空手很自信地往终点走”这类失败**，想把失败测全，得直接看冻结的 VLM 视觉语言特征，而不是只盯动作输出。
@@ -101,6 +101,8 @@ monitor = FailureLogitHead.from_pretrained(
 python scripts/generate_figures.py
 python scripts/load_from_hf.py --repo-id desperati0n/pi05-metaworld-runtime-monitor
 ```
+
+> **代码范围说明**：本仓库开源了 `FailureLogitHead` 与 `DSRL NoiseActor` 核心模块、配对统计检验工具、5 任务回退实测结果 JSON、绘图脚本、Hugging Face 权重与 CPU 单元测试；如需完整闭环仿真评测，还需搭配上游 `π0.5` + `metaworld` + `mujoco` 运行环境。
 
 ---
 

@@ -19,7 +19,7 @@
 
 ## Abstract
 
-Pretrained flow-matching VLAs still fail on a large share of closed-loop manipulation rollouts (e.g., `57.6%` failure across 5 MetaWorld tasks on frozen `π0.5 2.3B`). To intervene before an episode times out, the first question is how to catch failures early. A common intuition is to sample multiple action trajectories and watch for high action variance, yet drawing 32 parallel Flow-ODE trajectories on failure frames shows why that misses a major failure mode: alongside stalls where trajectories fan out (`dir_cos=+0.41`), VLAs frequently perform **confident empty carries** where the grasp already missed (`p_fail=0.78`) while all 32 trajectories still head straight toward the goal (`dir_cos=+0.93`).
+Pretrained flow-matching VLAs still fail on a large share of closed-loop manipulation rollouts (e.g., `57.6%` failure across 5 MetaWorld tasks on frozen `π0.5 2.3B`). To intervene before an episode times out, the first question is how to catch failures early. A common intuition is to sample multiple action trajectories and watch for high action variance, yet drawing 32 parallel Flow-ODE trajectories on flow-matching VLA failure frames (`SmolVLA` on `LIBERO-Long`) shows why that misses a major failure mode: alongside deep stalls where trajectories fan out (`dir_cos=+0.41 / +0.44`), VLAs frequently perform **confident empty carries** where the grasp already missed (`p_fail=0.78`) while all 32 trajectories still head straight toward the goal (`dir_cos=+0.93`).
 
 Instead of relying on action variance, we attach a lightweight two-layer MLP (`FailureLogitHead`, `0.27M` params) directly to mean-pooled frozen PaliGemma prefix features (`2048D`, zero simulator state) on `π0.5 (2.3B)`, calibrated in raw-logit space (`τ_logit=0.5325`). Across 5 MetaWorld tasks (`N=125`, `H=10`), it reaches calibration `AUROC = 0.9502` and `91.7% (66/72)` online recall (`24.5%` FPR).
 
@@ -35,7 +35,7 @@ A natural idea for flow-matching VLA failure detection is to sample multiple act
 
 <p align="center">
   <img src="assets/fig_denoising_regimes.png" width="98%" alt="32-sample ODE denoising trajectories for healthy grasp, confident empty carry, and stall"/><br/>
-  <sub><b>32 parallel Flow-ODE trajectories:</b> (Col 1) Healthy contact clusters tightly (<code>dir_cos=+0.99</code>); (Col 2) <b>Confident empty carry</b>: even when the grasp failed (<code>p_fail=0.78</code>), all 32 trajectories move smoothly and confidently toward the goal (<code>dir_cos=+0.93</code>, straightness <code>0.97</code>); (Cols 3–5) <b>Stall</b>: trajectories fan out in conflicting directions (<code>dir_cos=+0.41</code>).</sub>
+  <sub><b>32 parallel Flow-ODE trajectories (<code>SmolVLA</code> on <code>LIBERO-Long</code>):</b> (Col 1) Healthy contact clusters tightly (<code>dir_cos=+0.99</code>); (Col 2) <b>Confident empty carry</b>: even when the grasp failed (<code>p_fail=0.78</code>), all 32 trajectories move smoothly and confidently toward the goal (<code>dir_cos=+0.93</code>, straightness <code>0.97</code>); (Col 3) <b>Transition into stuck state</b> (<code>step=450, dir_cos=+0.77</code>); (Cols 4–5) <b>Deep stalls</b> (<code>step=420 / 310</code>): trajectories fan out in conflicting directions (<code>dir_cos=+0.41 / +0.44</code>).</sub>
 </p>
 
 Because **action dispersion misses confident empty carries**, a practical monitor needs to read the **frozen VLM representation** rather than only action-space variance.
@@ -109,6 +109,7 @@ python scripts/load_from_hf.py --repo-id desperati0n/pi05-metaworld-runtime-moni
 ```text
 pi05-runtime-failure-monitor/
 ├── README.md / README_zh.md                # English / Chinese documentation
+├── pyproject.toml                          # Pytest path config
 ├── assets/                                 # Denoising regime plot & rollback benchmark figure
 ├── results/pi05_monitor_dsrl_paired.json   # Verified 5-task metrics & calibration stats
 ├── scripts/
@@ -120,6 +121,8 @@ pi05-runtime-failure-monitor/
 │   └── utils/determinism.py                # MSAA=0, TF32=off, deterministic seeding helpers
 └── tests/test_monitor_and_stats.py         # 3 fast CPU unit tests
 ```
+
+> **Scope note**: This repository packages the `FailureLogitHead` and `DSRL NoiseActor` modules, paired statistical checks, verified 5-task rollback result JSONs, figure scripts, Hugging Face checkpoints, and CPU unit tests. Closed-loop rollouts additionally require the upstream `π0.5` + `metaworld` + `mujoco` runtime.
 
 ## Related Repository & Acknowledgments
 

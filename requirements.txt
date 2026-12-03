@@ -5,7 +5,7 @@ huggingface_hub>=0.26.0
 matplotlib>=3.8.0
 pillow>=10.0.0
 pytest>=8.0.0
-# Optional (required for closed-loop MetaWorld / SmolVLA rollout & training):
+# Optional (required for closed-loop MetaWorld / pi0.5 rollout & evaluation):
 # lerobot
 # metaworld>=3.0.0
 # mujoco>=3.1.0
