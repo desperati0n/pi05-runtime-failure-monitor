@@ -10,7 +10,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![PyTorch 2.4+](https://img.shields.io/badge/PyTorch-2.4%2B-EE4C2C.svg)](https://pytorch.org/)
 [![CPU Tests](https://img.shields.io/badge/CPU%20Tests-3%2F3%20Passing-22C55E.svg)](tests/test_monitor_and_stats.py)
-[![HF Checkpoints](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Safetensors%20Weights-FFD21E.svg)](https://huggingface.co/<HF_USERNAME>/pi05-metaworld-runtime-monitor)
+[![HF Checkpoints](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Safetensors%20Weights-FFD21E.svg)](https://huggingface.co/desperati0n/pi05-metaworld-runtime-monitor)
 [![Companion Repo](https://img.shields.io/badge/Companion-SmolVLA%20Cross--Attn%20LoRA-0EA5E9.svg)](https://github.com/desperati0n/smolvla-cross-attn-lora-diagnostics)
 
 </div>
@@ -76,7 +76,7 @@ Load the published `FP32 safetensors` failure monitor directly from Hugging Face
 from src.adapters import FailureLogitHead
 
 monitor = FailureLogitHead.from_pretrained(
-    repo_id="<HF_USERNAME>/pi05-metaworld-runtime-monitor",
+    repo_id="desperati0n/pi05-metaworld-runtime-monitor",
     subfolder="failure_logit_head_h10",
 )
 # feat: (B, 2048) mean-pooled frozen PaliGemma prefix features
@@ -87,7 +87,7 @@ Regenerate the benchmark figure from `results/pi05_monitor_dsrl_paired.json`:
 
 ```bash
 python scripts/generate_figures.py
-python scripts/load_from_hf.py --repo-id <HF_USERNAME>/pi05-metaworld-runtime-monitor
+python scripts/load_from_hf.py --repo-id desperati0n/pi05-metaworld-runtime-monitor
 ```
 
 ---
